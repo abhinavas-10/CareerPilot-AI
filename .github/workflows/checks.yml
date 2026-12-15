@@ -1,0 +1,49 @@
+name: Verify CareerPilot
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci_only
+          POSTGRES_DB: test_pilot
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Frontend tests and production assets
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: API checks against PostgreSQL
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+psycopg://postgres:ci_only@localhost:5432/test_pilot
+        run: |
+          export JWT_SECRET="$(python -c 'import secrets;print(secrets.token_hex(32))')"
+          pip install -r requirements-dev.txt
+          ruff check .
+          alembic upgrade head
+          alembic check
+          TEST_DATABASE_URL="$DATABASE_URL" python -m pytest -q
+      - name: Verify image startup
+        run: |
+          python scripts/init_env.py
+          docker compose up --build --wait --wait-timeout 100
+          curl --fail http://127.0.0.1:8000/api/health
+          curl --fail http://127.0.0.1:8000/
+          docker compose down
