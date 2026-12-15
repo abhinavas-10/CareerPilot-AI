@@ -1,5 +1,7 @@
 # CareerPilot AI
 
+**[Open the live demo](https://careerpilot-ai-lac-mu.vercel.app/)** · Explore the dashboard with sample data. Changes reset when you refresh the page.
+
 CareerPilot helps students and early-career applicants track roles, compare a resume with job requirements and plan interview practice. One FastAPI service serves the React build and the private API on the same origin. PostgreSQL persists account data. The separate demo uses in-memory sample records and works without an API key.
 
 ## Start with Docker Compose
